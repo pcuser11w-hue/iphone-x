@@ -7,7 +7,7 @@ include $(THEOS)/makefiles/common.mk
 BUNDLE_NAME = XResStretchPrefs
 
 XResStretchPrefs_FILES = XResRootListController.m XResPreviewCell.m
-XResStretchPrefs_FRAMEWORKS = UIKit CoreGraphics QuartzCore
+XResStretchPrefs_LDFLAGS = -Wl,-undefined,dynamic_lookup
 XResStretchPrefs_PRIVATE_FRAMEWORKS = Preferences
 XResStretchPrefs_INSTALL_PATH = /Library/PreferenceBundles
 XResStretchPrefs_CFLAGS = -fobjc-arc -Wall
