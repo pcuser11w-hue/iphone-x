@@ -31,6 +31,7 @@ jobs:
           THEOS: ~/theos
         run: |
           mkdir -p out
+          rm -f packages/*.deb
           make clean TARGET="$THEOS_SDK_TARGET"
           make package FINALPACKAGE=1 THEOS_PACKAGE_SCHEME=rootless TARGET="$THEOS_SDK_TARGET"
           cp packages/*.deb out/XResStretch-rootless.deb
@@ -39,6 +40,7 @@ jobs:
         env:
           THEOS: ~/theos
         run: |
+          rm -f packages/*.deb
           make clean TARGET="$THEOS_SDK_TARGET"
           make package FINALPACKAGE=1 THEOS_PACKAGE_SCHEME= TARGET="$THEOS_SDK_TARGET"
           cp packages/*.deb out/XResStretch-rootful.deb
