@@ -21,23 +21,26 @@ jobs:
           git clone --recursive https://github.com/theos/theos.git ~/theos
           mkdir -p ~/theos/sdks
           curl -fsSL https://github.com/theos/sdks/archive/master.tar.gz | tar -xz --strip-components=1 -C ~/theos/sdks
-          ls -la ~/theos/sdks
+          SDK_DIR=$(ls -d ~/theos/sdks/iPhoneOS*.sdk | sort -V | tail -n 1)
+          SDK_VER=$(basename "$SDK_DIR" | sed 's/iPhoneOS//;s/\.sdk//')
+          echo "Using SDK: $SDK_VER ($SDK_DIR)"
+          echo "THEOS_SDK_TARGET=iphone:clang:${SDK_VER}:15.0" >> $GITHUB_ENV
 
       - name: Build Rootless DEB (iOS 16.7.16 palera1n rootless)
         env:
           THEOS: ~/theos
         run: |
           mkdir -p out
-          make clean
-          make package FINALPACKAGE=1 THEOS_PACKAGE_SCHEME=rootless
+          make clean TARGET="$THEOS_SDK_TARGET"
+          make package FINALPACKAGE=1 THEOS_PACKAGE_SCHEME=rootless TARGET="$THEOS_SDK_TARGET"
           cp packages/*.deb out/XResStretch-rootless.deb
 
       - name: Build Rootful DEB (palera1n rootful)
         env:
           THEOS: ~/theos
         run: |
-          make clean
-          make package FINALPACKAGE=1 THEOS_PACKAGE_SCHEME=
+          make clean TARGET="$THEOS_SDK_TARGET"
+          make package FINALPACKAGE=1 THEOS_PACKAGE_SCHEME= TARGET="$THEOS_SDK_TARGET"
           cp packages/*.deb out/XResStretch-rootful.deb
 
       - name: Upload .deb artifacts
