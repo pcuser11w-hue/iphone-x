@@ -7,7 +7,7 @@ on:
 
 jobs:
   build:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-22.04
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -15,9 +15,7 @@ jobs:
       - name: Install Linux Dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y build-essential fakeroot dpkg git perl curl wget unzip libio-compress-lzma-perl libtinfo6
-          sudo ln -sf /lib/x86_64-linux-gnu/libtinfo.so.6 /lib/x86_64-linux-gnu/libtinfo.so.5 || true
-          sudo ldconfig
+          sudo apt-get install -y build-essential fakeroot dpkg git perl curl wget unzip libio-compress-lzma-perl libtinfo5
 
       - name: Setup Theos, Linux Toolchain & iOS SDK
         run: |
