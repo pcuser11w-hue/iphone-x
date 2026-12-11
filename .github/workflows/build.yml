@@ -7,28 +7,31 @@ on:
 
 jobs:
   build:
-    runs-on: macos-latest
+    runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Install build dependencies (dpkg, ldid)
+      - name: Install Linux Dependencies
         run: |
-          brew install dpkg ldid
+          sudo apt-get update
+          sudo apt-get install -y build-essential fakeroot dpkg git perl curl wget unzip libio-compress-lzma-perl
 
-      - name: Install Theos & iOS SDK
+      - name: Setup Theos, Linux Toolchain & iOS SDK
         run: |
           git clone --recursive https://github.com/theos/theos.git ~/theos
-          mkdir -p ~/theos/sdks
+          mkdir -p ~/theos/toolchain ~/theos/sdks
+          curl -fsSL "https://kabiroberai.com/toolchain/download.php?toolchain=ios-linux" -o /tmp/toolchain.tar.gz
+          tar -xzf /tmp/toolchain.tar.gz -C ~/theos/toolchain
+          rm -f /tmp/toolchain.tar.gz
           curl -fsSL https://github.com/theos/sdks/archive/master.tar.gz | tar -xz --strip-components=1 -C ~/theos/sdks
           SDK_DIR=$(ls -d ~/theos/sdks/iPhoneOS*.sdk | sort -V | tail -n 1)
           SDK_VER=$(basename "$SDK_DIR" | sed 's/iPhoneOS//;s/\.sdk//')
           echo "Using SDK: $SDK_VER ($SDK_DIR)"
+          echo "THEOS=$HOME/theos" >> $GITHUB_ENV
           echo "THEOS_SDK_TARGET=iphone:clang:${SDK_VER}:15.0" >> $GITHUB_ENV
 
       - name: Build Rootless DEB (iOS 16.7.16 palera1n rootless)
-        env:
-          THEOS: ~/theos
         run: |
           mkdir -p out
           rm -f packages/*.deb
@@ -37,8 +40,6 @@ jobs:
           cp packages/*.deb out/XResStretch-rootless.deb
 
       - name: Build Rootful DEB (palera1n rootful)
-        env:
-          THEOS: ~/theos
         run: |
           rm -f packages/*.deb
           make clean TARGET="$THEOS_SDK_TARGET"
