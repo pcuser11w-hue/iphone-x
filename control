@@ -1,5 +1,6 @@
 Package: com.xres.stretch
-Name: XResStretVersion: 1.0.1
+Name: XResStretch
+Version: 1.0.1
 Architecture: iphoneos-arm
 Description: Custom screen resolution, 4:3 stretch & live preview for iPhone X (iOS 16).
 Maintainer: XRes
