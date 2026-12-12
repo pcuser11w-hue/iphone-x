@@ -1,9 +1,12 @@
-name: Build XResStretch (.deb)
+name: Build XResStretch (.deb) & Sileo Repo
 
 on:
   push:
     branches: [ main, master ]
   workflow_dispatch:
+
+permissions:
+  contents: write
 
 jobs:
   build:
@@ -27,23 +30,69 @@ jobs:
           echo "THEOS=$HOME/theos" >> $GITHUB_ENV
           echo "THEOS_SDK_TARGET=iphone:clang:${SDK_VER}:15.0" >> $GITHUB_ENV
 
-      - name: Build Rootless DEB (iOS 16.7.16 palera1n rootless)
+      - name: Build Rootless & Rootful DEBs
         run: |
-          mkdir -p out
+          mkdir -p repo/debs
           rm -f packages/*.deb
           make clean TARGET="$THEOS_SDK_TARGET"
           make package FINALPACKAGE=1 THEOS_PACKAGE_SCHEME=rootless TARGET="$THEOS_SDK_TARGET"
-          cp packages/*.deb out/XResStretch-rootless.deb
+          cp packages/*.deb repo/debs/XResStretch-rootless.deb
 
-      - name: Build Rootful DEB (palera1n rootful)
-        run: |
           rm -f packages/*.deb
           make clean TARGET="$THEOS_SDK_TARGET"
           make package FINALPACKAGE=1 THEOS_PACKAGE_SCHEME= TARGET="$THEOS_SDK_TARGET"
-          cp packages/*.deb out/XResStretch-rootful.deb
+          cp packages/*.deb repo/debs/XResStretch-rootful.deb
+
+      - name: Generate Sileo APT Repository (Packages & Release)
+        run: |
+          cd repo
+          dpkg-scanpackages -m ./debs /dev/null > Packages
+          gzip -kf Packages
+          bzip2 -kf Packages
+          python3 - <<'PY'
+          import hashlib, os
+
+          files = ["Packages", "Packages.gz", "Packages.bz2"]
+          lines = [
+              "Origin: XResStretch Repo",
+              "Label: XResStretch",
+              "Suite: stable",
+              "Version: 1.0",
+              "Codename: ios",
+              "Architectures: iphoneos-arm iphoneos-arm64",
+              "Components: main",
+              "Description: XResStretch Tweak Repository for iOS 16",
+          ]
+
+          for label, algo in [("MD5Sum", hashlib.md5), ("SHA1", hashlib.sha1), ("SHA256", hashlib.sha256)]:
+              lines.append(f"{label}:")
+              for f in files:
+                  data = open(f, "rb").read()
+                  h = algo(data).hexdigest()
+                  lines.append(f" {h} {len(data)} {f}")
+
+          with open("Release", "w") as out:
+              out.write("\n".join(lines) + "\n")
+          PY
+
+          cat > index.html <<'HTML'
+          <!DOCTYPE html>
+          <html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+          <title>XResStretch Repo</title></head>
+          <body style="font-family:-apple-system,sans-serif;text-align:center;padding:40px;">
+            <h2>XResStretch Sileo Repo</h2>
+            <p><a href="sileo://source/https://pcuser11w-hue.github.io/iphone-x/" style="display:inline-block;padding:12px 24px;background:#007aff;color:#fff;border-radius:10px;text-decoration:none;font-weight:600;">Добавить в Sileo</a></p>
+          </body></html>
+          HTML
 
       - name: Upload .deb artifacts
         uses: actions/upload-artifact@v4
         with:
           name: XResStretch-debs
-          path: out/*.deb
+          path: repo/debs/*.deb
+
+      - name: Publish Sileo Repo to gh-pages
+        uses: peaceiris/actions-gh-pages@v4
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_dir: ./repo
