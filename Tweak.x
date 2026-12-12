@@ -202,10 +202,15 @@ static void applyStretchToWindow(UIWindow *window) {
     }
 
     gIsAdjustingWindow = YES;
+    window.transform = CGAffineTransformIdentity;
     window.bounds = CGRectMake(0, 0, targetSize.width, targetSize.height);
     window.center = CGPointMake(realSize.width / 2.0, realSize.height / 2.0);
+    if (window.rootViewController && window.rootViewController.view) {
+        window.rootViewController.view.frame = window.bounds;
+    }
     window.transform = CGAffineTransformMakeScale(scaleX, scaleY);
     window.clipsToBounds = YES;
+    window.layer.masksToBounds = YES;
     gIsAdjustingWindow = NO;
 }
 
@@ -259,8 +264,15 @@ static void reloadPrefsCallback(CFNotificationCenterRef center, void *observer, 
 %hook UIWindow
 
 - (void)setFrame:(CGRect)frame {
+    if (!gIsAdjustingWindow && isTweakActiveForCurrentApp() && self.windowLevel == UIWindowLevelNormal) {
+        gIsAdjustingWindow = YES;
+        self.transform = CGAffineTransformIdentity;
+        gIsAdjustingWindow = NO;
+        %orig;
+        applyStretchToWindow(self);
+        return;
+    }
     %orig;
-    applyStretchToWindow(self);
 }
 
 - (void)setBounds:(CGRect)bounds {
