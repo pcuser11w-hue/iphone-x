@@ -184,20 +184,12 @@
     if (enabled) {
         CGFloat shortSide = MIN(realPt.width, realPt.height);
         if (presetMode == 1) {
-            if (self.previewLandscape) {
-                CGFloat long43 = round(shortSide * (4.0 / 3.0));
-                targetPt = CGSizeMake(long43, shortSide);
-            } else {
-                targetPt = CGSizeMake(round(realPt.width * (3.0 / 4.0)), realPt.height);
-            }
+            CGFloat long43 = round(shortSide * (4.0 / 3.0));
+            targetPt = self.previewLandscape ? CGSizeMake(long43, shortSide) : CGSizeMake(shortSide, long43);
             modeName = @"4:3";
         } else if (presetMode == 2) {
-            if (self.previewLandscape) {
-                CGFloat long169 = round(shortSide * (16.0 / 9.0));
-                targetPt = CGSizeMake(long169, shortSide);
-            } else {
-                targetPt = CGSizeMake(round(realPt.width * (9.0 / 16.0)), realPt.height);
-            }
+            CGFloat long169 = round(shortSide * (16.0 / 9.0));
+            targetPt = self.previewLandscape ? CGSizeMake(long169, shortSide) : CGSizeMake(shortSide, long169);
             modeName = @"16:9";
         } else if (presetMode == 3) {
             CGFloat cw = customW / nativeScale;

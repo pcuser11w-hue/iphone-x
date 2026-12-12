@@ -145,22 +145,14 @@ static CGSize targetLogicalSizeForRealSize(CGSize realSize, CGFloat nativeScale)
 
     switch (gPresetMode) {
         case XResPreset43: {
-            if (isLandscape) {
-                CGFloat longSide43 = round(shortSide * (4.0 / 3.0));
-                return CGSizeMake(longSide43, shortSide);
-            } else {
-                CGFloat stretchedWidth = round(realSize.width * (3.0 / 4.0));
-                return CGSizeMake(stretchedWidth, realSize.height);
-            }
+            // Keep native short side (375pt = 1125px) so Dock & UI never overflow width in portrait,
+            // and in landscape render crisp 1500x1125px stretched 162% horizontally.
+            CGFloat longSide43 = round(shortSide * (4.0 / 3.0));
+            return isLandscape ? CGSizeMake(longSide43, shortSide) : CGSizeMake(shortSide, longSide43);
         }
         case XResPreset169: {
-            if (isLandscape) {
-                CGFloat longSide169 = round(shortSide * (16.0 / 9.0));
-                return CGSizeMake(longSide169, shortSide);
-            } else {
-                CGFloat stretchedWidth = round(realSize.width * (9.0 / 16.0));
-                return CGSizeMake(stretchedWidth, realSize.height);
-            }
+            CGFloat longSide169 = round(shortSide * (16.0 / 9.0));
+            return isLandscape ? CGSizeMake(longSide169, shortSide) : CGSizeMake(shortSide, longSide169);
         }
         case XResPresetCustom: {
             CGFloat cw = gCustomWidthPx / nativeScale;
@@ -207,9 +199,17 @@ static void applyStretchToWindow(UIWindow *window) {
     window.transform = CGAffineTransformIdentity;
     window.bounds = CGRectMake(0, 0, targetSize.width, targetSize.height);
     window.center = CGPointMake(realSize.width / 2.0, realSize.height / 2.0);
+    window.contentScaleFactor = scale;
+    for (UIView *subview in window.subviews) {
+        subview.frame = window.bounds;
+        subview.clipsToBounds = YES;
+    }
     if (window.rootViewController && window.rootViewController.view) {
         window.rootViewController.view.frame = window.bounds;
+        [window.rootViewController.view layoutIfNeeded];
     }
+    window.layer.magnificationFilter = kCAFilterTrilinear;
+    window.layer.minificationFilter = kCAFilterTrilinear;
     window.transform = CGAffineTransformMakeScale(scaleX, scaleY);
     window.clipsToBounds = YES;
     window.layer.masksToBounds = YES;
