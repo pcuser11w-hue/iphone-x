@@ -1,30 +1,30 @@
 Package: com.xres.stretch
-Version: 1.0.0
+Version: 1.0.1
 Architecture: iphoneos-arm
 Maintainer: XRes
 Installed-Size: 180
 Depends: mobilesubstrate (>= 0.9.5000), preferenceloader, com.opa334.altlist
 Filename: ./debs/XResStretch-rootful.deb
-Size: 16040
-MD5sum: ed08eff4b37b878e4f43e3e03035612e
-SHA1: e1ecdfaefa762e795d02e4170d053e7864ab087c
-SHA256: ca97509e87e1c269e5cc958a411ef6680b1b8147e921018bdd7e763e237662d4
+Size: 16036
+MD5sum: 8782a960c33b39640f87725ad01f5dd2
+SHA1: a9bcf27242506371c6a75ca882016541d5ae691b
+SHA256: ebfa4378496f358f82516fdcc6fa5f42838a248b740a87f7c2de9e0be3dc54e0
 Section: Tweaks
 Description: Custom screen resolution, 4:3 stretch & live preview for iPhone X (iOS 16).
 Author: XRes
 Name: XResStretch
 
 Package: com.xres.stretch
-Version: 1.0.0
+Version: 1.0.1
 Architecture: iphoneos-arm64
 Maintainer: XRes
 Installed-Size: 180
 Depends: mobilesubstrate (>= 0.9.5000), preferenceloader, com.opa334.altlist
 Filename: ./debs/XResStretch-rootless.deb
-Size: 16012
-MD5sum: 04c6e88b55492b4a1d53a7375e4d7473
-SHA1: 8abb55eeec77d775f1bf1a2571297f17bb9a8e06
-SHA256: ee5b7351817b204ef0432520b1eff27137a21d3b53fd06ba47601ebcc8518382
+Size: 16048
+MD5sum: e8b7f2ca57e31761aaa1e2b1cc0c10d8
+SHA1: 6c9743cd0ab6bc20a8b48d55a8f8c7f1442881da
+SHA256: 10e621882a125b4c0b9d81dd8359337731672cb8db01c4950ee2d68d2890ad06
 Section: Tweaks
 Description: Custom screen resolution, 4:3 stretch & live preview for iPhone X (iOS 16).
 Author: XRes
