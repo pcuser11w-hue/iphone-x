@@ -1,0 +1,20 @@
+Origin: XResStretch Repo
+Label: XResStretch
+Suite: stable
+Version: 1.0
+Codename: ios
+Architectures: iphoneos-arm iphoneos-arm64
+Components: main
+Description: XResStretch Tweak Repository for iOS 16
+MD5Sum:
+ 264e93fcf1eaed0f7cafd8e8643b436d 1069 Packages
+ 9bd970f3a2c8cbc5a4e0c61d0a34878d 526 Packages.gz
+ 1cf9fb05867054b397017636826c713e 608 Packages.bz2
+SHA1:
+ dab17d585a420222447802cf9314e409954330f7 1069 Packages
+ e0305e4d57402767777409ad46472a89a5211fab 526 Packages.gz
+ a253dda2c509ae74222844ec9d56370b8e9ba44b 608 Packages.bz2
+SHA256:
+ 5b5e54f86519d7fc8ccb7a7a585d1366a92e9331e9506bb20e8a90c3fd25734a 1069 Packages
+ 7183e4bf2b94ddb68ef2f9099ca040d535f7711ebf3b9a2094e774ba1c226d9c 526 Packages.gz
+ 87a8e70d483eb82cefbb1fd02bec5edbe19244fb7eda7fdeb3272e0ea69a871f 608 Packages.bz2
