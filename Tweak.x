@@ -1,7 +1,6 @@
 #import <UIKit/UIKit.h>
 #import <CoreGraphics/CoreGraphics.h>
 #import <QuartzCore/QuartzCore.h>
-#import <objc/runtime.h>
 #import <rootless.h>
 
 #define kDirectPrefsPath @"/var/mobile/Library/Preferences/com.xres.stretch.plist"
@@ -30,12 +29,11 @@ typedef NS_ENUM(NSInteger, XResAppScope) {
 static BOOL gEnabled = NO;
 static XResPresetMode gPresetMode = XResPreset43;
 static BOOL gStretchEnabled = YES;
-static XResAppScope gAppScope = XResScopeSelectedApps;
+static XResAppScope gAppScope = XResScopeEverywhere;
 static CGFloat gCustomWidthPx = 1500.0;
 static CGFloat gCustomHeightPx = 1125.0;
 static NSSet<NSString *> *gSelectedApps = nil;
 
-static CGSize gRealScreenSize = {0, 0};
 static BOOL gIsAdjustingWindow = NO;
 
 static BOOL isSystemProtectedBundle(NSString *bundleID) {
@@ -74,7 +72,7 @@ static void loadPreferences(void) {
         gEnabled = NO;
         gPresetMode = XResPreset43;
         gStretchEnabled = YES;
-        gAppScope = XResScopeSelectedApps;
+        gAppScope = XResScopeEverywhere;
         gCustomWidthPx = 1500.0;
         gCustomHeightPx = 1125.0;
         gSelectedApps = [NSSet set];
@@ -84,7 +82,7 @@ static void loadPreferences(void) {
     gEnabled = prefs[@"enabled"] ? [prefs[@"enabled"] boolValue] : NO;
     gPresetMode = prefs[@"presetMode"] ? [prefs[@"presetMode"] integerValue] : XResPreset43;
     gStretchEnabled = prefs[@"stretchEnabled"] ? [prefs[@"stretchEnabled"] boolValue] : YES;
-    gAppScope = prefs[@"appScope"] ? [prefs[@"appScope"] integerValue] : XResScopeSelectedApps;
+    gAppScope = prefs[@"appScope"] ? [prefs[@"appScope"] integerValue] : XResScopeEverywhere;
 
     CGFloat w = prefs[@"customWidth"] ? [prefs[@"customWidth"] doubleValue] : 1500.0;
     CGFloat h = prefs[@"customHeight"] ? [prefs[@"customHeight"] doubleValue] : 1125.0;
@@ -123,6 +121,19 @@ static BOOL isTweakActiveForCurrentApp(void) {
     return [gSelectedApps containsObject:bundleID];
 }
 
+static BOOL shouldTransformWindow(UIWindow *window) {
+    if (!window) return NO;
+    if (window.windowLevel != UIWindowLevelNormal) return NO;
+    NSString *clsName = NSStringFromClass([window class]);
+    if ([clsName containsString:@"RootScene"] ||
+        [clsName containsString:@"TextEffects"] ||
+        [clsName containsString:@"Keyboard"] ||
+        [clsName containsString:@"StatusBar"]) {
+        return NO;
+    }
+    return YES;
+}
+
 static CGSize targetLogicalSizeForRealSize(CGSize realSize, CGFloat nativeScale) {
     if (nativeScale <= 0) nativeScale = 3.0;
     if (realSize.width <= 0 || realSize.height <= 0) {
@@ -135,11 +146,9 @@ static CGSize targetLogicalSizeForRealSize(CGSize realSize, CGFloat nativeScale)
     switch (gPresetMode) {
         case XResPreset43: {
             if (isLandscape) {
-                // 4:3 in landscape: 500x375 pt (1500x1125 px) -> stretches X to 162%
                 CGFloat longSide43 = round(shortSide * (4.0 / 3.0));
                 return CGSizeMake(longSide43, shortSide);
             } else {
-                // In portrait, narrow width to stretch horizontally (133%) instead of squishing
                 CGFloat stretchedWidth = round(realSize.width * (3.0 / 4.0));
                 return CGSizeMake(stretchedWidth, realSize.height);
             }
@@ -167,19 +176,12 @@ static CGSize targetLogicalSizeForRealSize(CGSize realSize, CGFloat nativeScale)
 }
 
 static void applyStretchToWindow(UIWindow *window) {
-    if (!window || gIsAdjustingWindow || !isTweakActiveForCurrentApp()) {
-        return;
-    }
-    if (window.windowLevel != UIWindowLevelNormal) {
+    if (gIsAdjustingWindow || !isTweakActiveForCurrentApp() || !shouldTransformWindow(window)) {
         return;
     }
 
     UIScreen *screen = window.screen ?: [UIScreen mainScreen];
-    // Ensure gRealScreenSize is populated
-    if (gRealScreenSize.width <= 0 || gRealScreenSize.height <= 0) {
-        [screen bounds];
-    }
-    CGSize realSize = gRealScreenSize;
+    CGSize realSize = screen.bounds.size;
     if (realSize.width <= 0 || realSize.height <= 0) {
         return;
     }
@@ -222,10 +224,14 @@ static void reloadPrefsCallback(CFNotificationCenterRef center, void *observer, 
                 for (UIWindow *win in scene.windows) {
                     if (isTweakActiveForCurrentApp()) {
                         applyStretchToWindow(win);
-                    } else if (win.windowLevel == UIWindowLevelNormal && gRealScreenSize.width > 0) {
+                    } else if (shouldTransformWindow(win)) {
+                        CGSize realSize = (win.screen ?: [UIScreen mainScreen]).bounds.size;
                         gIsAdjustingWindow = YES;
                         win.transform = CGAffineTransformIdentity;
-                        win.frame = CGRectMake(0, 0, gRealScreenSize.width, gRealScreenSize.height);
+                        win.frame = CGRectMake(0, 0, realSize.width, realSize.height);
+                        if (win.rootViewController && win.rootViewController.view) {
+                            win.rootViewController.view.frame = win.bounds;
+                        }
                         gIsAdjustingWindow = NO;
                     }
                 }
@@ -234,37 +240,10 @@ static void reloadPrefsCallback(CFNotificationCenterRef center, void *observer, 
     });
 }
 
-%hook UIScreen
-
-- (CGRect)bounds {
-    CGRect orig = %orig;
-    if (self == [UIScreen mainScreen]) {
-        gRealScreenSize = orig.size;
-        if (isTweakActiveForCurrentApp()) {
-            CGSize target = targetLogicalSizeForRealSize(orig.size, self.nativeScale);
-            return CGRectMake(orig.origin.x, orig.origin.y, target.width, target.height);
-        }
-    }
-    return orig;
-}
-
-- (CGRect)nativeBounds {
-    CGRect orig = %orig;
-    if (self == [UIScreen mainScreen] && isTweakActiveForCurrentApp()) {
-        CGFloat scale = self.nativeScale > 0 ? self.nativeScale : 3.0;
-        CGSize portraitReal = CGSizeMake(orig.size.width / scale, orig.size.height / scale);
-        CGSize targetPortrait = targetLogicalSizeForRealSize(portraitReal, scale);
-        return CGRectMake(0, 0, targetPortrait.width * scale, targetPortrait.height * scale);
-    }
-    return orig;
-}
-
-%end
-
 %hook UIWindow
 
 - (void)setFrame:(CGRect)frame {
-    if (!gIsAdjustingWindow && isTweakActiveForCurrentApp() && self.windowLevel == UIWindowLevelNormal) {
+    if (!gIsAdjustingWindow && isTweakActiveForCurrentApp() && shouldTransformWindow(self)) {
         gIsAdjustingWindow = YES;
         self.transform = CGAffineTransformIdentity;
         gIsAdjustingWindow = NO;
@@ -276,6 +255,11 @@ static void reloadPrefsCallback(CFNotificationCenterRef center, void *observer, 
 }
 
 - (void)setBounds:(CGRect)bounds {
+    %orig;
+    applyStretchToWindow(self);
+}
+
+- (void)setCenter:(CGPoint)center {
     %orig;
     applyStretchToWindow(self);
 }
