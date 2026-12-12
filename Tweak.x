@@ -23,7 +23,8 @@ typedef NS_ENUM(NSInteger, XResPresetMode) {
 
 typedef NS_ENUM(NSInteger, XResAppScope) {
     XResScopeSelectedApps = 0,
-    XResScopeAllApps      = 1
+    XResScopeAllApps      = 1,
+    XResScopeEverywhere   = 2
 };
 
 static BOOL gEnabled = NO;
@@ -43,7 +44,6 @@ static BOOL isSystemProtectedBundle(NSString *bundleID) {
     static dispatch_once_t onceToken;
     dispatch_once(&onceToken, ^{
         protectedSet = [NSSet setWithObjects:
-            @"com.apple.springboard",
             @"com.apple.Preferences",
             @"com.apple.backboardd",
             @"com.apple.mobilephone",
@@ -53,11 +53,23 @@ static BOOL isSystemProtectedBundle(NSString *bundleID) {
     return [protectedSet containsObject:bundleID];
 }
 
-static void loadPreferences(void) {
-    NSDictionary *prefs = [NSDictionary dictionaryWithContentsOfFile:kDirectPrefsPath];
-    if (!prefs) {
-        prefs = [NSDictionary dictionaryWithContentsOfFile:kRootlessPrefsPath];
+static NSDictionary *readMergedPreferences(void) {
+    NSDictionary *prefs = [NSDictionary dictionaryWithContentsOfFile:kRootlessPrefsPath];
+    if (!prefs || prefs.count == 0) {
+        prefs = [NSDictionary dictionaryWithContentsOfFile:kDirectPrefsPath];
     }
+    if (!prefs || prefs.count == 0) {
+        NSUserDefaults *suite = [[NSUserDefaults alloc] initWithSuiteName:@"com.xres.stretch"];
+        NSDictionary *dict = [suite dictionaryRepresentation];
+        if (dict[@"enabled"] != nil || dict[@"presetMode"] != nil) {
+            prefs = dict;
+        }
+    }
+    return prefs;
+}
+
+static void loadPreferences(void) {
+    NSDictionary *prefs = readMergedPreferences();
     if (!prefs) {
         gEnabled = NO;
         gPresetMode = XResPreset43;
@@ -101,7 +113,11 @@ static BOOL isTweakActiveForCurrentApp(void) {
         return NO;
     }
 
-    if (gAppScope == XResScopeAllApps) {
+    if ([bundleID isEqualToString:@"com.apple.springboard"]) {
+        return (gAppScope == XResScopeEverywhere);
+    }
+
+    if (gAppScope == XResScopeAllApps || gAppScope == XResScopeEverywhere) {
         return YES;
     }
     return [gSelectedApps containsObject:bundleID];
@@ -118,14 +134,24 @@ static CGSize targetLogicalSizeForRealSize(CGSize realSize, CGFloat nativeScale)
 
     switch (gPresetMode) {
         case XResPreset43: {
-            // 4:3 aspect ratio based on the native short side (375pt = 1125px on iPhone X)
-            CGFloat longSide43 = round(shortSide * (4.0 / 3.0));
-            return isLandscape ? CGSizeMake(longSide43, shortSide) : CGSizeMake(shortSide, longSide43);
+            if (isLandscape) {
+                // 4:3 in landscape: 500x375 pt (1500x1125 px) -> stretches X to 162%
+                CGFloat longSide43 = round(shortSide * (4.0 / 3.0));
+                return CGSizeMake(longSide43, shortSide);
+            } else {
+                // In portrait, narrow width to stretch horizontally (133%) instead of squishing
+                CGFloat stretchedWidth = round(realSize.width * (3.0 / 4.0));
+                return CGSizeMake(stretchedWidth, realSize.height);
+            }
         }
         case XResPreset169: {
-            // 16:9 aspect ratio based on the native short side (375pt = 1125px on iPhone X)
-            CGFloat longSide169 = round(shortSide * (16.0 / 9.0));
-            return isLandscape ? CGSizeMake(longSide169, shortSide) : CGSizeMake(shortSide, longSide169);
+            if (isLandscape) {
+                CGFloat longSide169 = round(shortSide * (16.0 / 9.0));
+                return CGSizeMake(longSide169, shortSide);
+            } else {
+                CGFloat stretchedWidth = round(realSize.width * (9.0 / 16.0));
+                return CGSizeMake(stretchedWidth, realSize.height);
+            }
         }
         case XResPresetCustom: {
             CGFloat cw = gCustomWidthPx / nativeScale;
@@ -265,5 +291,13 @@ static void reloadPrefsCallback(CFNotificationCenterRef center, void *observer, 
             NULL,
             CFNotificationSuspensionBehaviorDeliverImmediately
         );
+        [[NSNotificationCenter defaultCenter] addObserverForName:UIWindowDidBecomeVisibleNotification
+                                                          object:nil
+                                                           queue:[NSOperationQueue mainQueue]
+                                                      usingBlock:^(NSNotification *note) {
+            if ([note.object isKindOfClass:[UIWindow class]]) {
+                applyStretchToWindow((UIWindow *)note.object);
+            }
+        }];
     }
 }

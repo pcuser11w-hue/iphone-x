@@ -1,10 +1,21 @@
 #import "XResRootListController.h"
 #import "XResPreviewCell.h"
+#import <rootless.h>
 
 #define kPrefsFile @"/var/mobile/Library/Preferences/com.xres.stretch.plist"
+#define kRootlessPrefsFile ROOT_PATH_NS(@"/var/mobile/Library/Preferences/com.xres.stretch.plist")
 #define kReloadNotification CFSTR("com.xres.stretch/ReloadPrefs")
 
 @implementation XResRootListController
+
+- (void)viewWillAppear:(BOOL)animated {
+    [super viewWillAppear:animated];
+    NSDictionary *prefs = [NSDictionary dictionaryWithContentsOfFile:kPrefsFile];
+    if (prefs) {
+        [self syncPreferencesDict:prefs];
+    }
+    [self refreshLivePreviewCell];
+}
 
 - (NSArray *)specifiers {
     if (!_specifiers) {
@@ -22,6 +33,24 @@
     return [specifier propertyForKey:@"default"];
 }
 
+- (void)syncPreferencesDict:(NSDictionary *)prefs {
+    [prefs writeToFile:kPrefsFile atomically:YES];
+    [[NSFileManager defaultManager] setAttributes:@{NSFilePosixPermissions: @(0644)} ofItemAtPath:kPrefsFile error:nil];
+
+    NSString *rootlessDir = [kRootlessPrefsFile stringByDeletingLastPathComponent];
+    [[NSFileManager defaultManager] createDirectoryAtPath:rootlessDir withIntermediateDirectories:YES attributes:nil error:nil];
+    [prefs writeToFile:kRootlessPrefsFile atomically:YES];
+    [[NSFileManager defaultManager] setAttributes:@{NSFilePosixPermissions: @(0644)} ofItemAtPath:kRootlessPrefsFile error:nil];
+
+    NSUserDefaults *suite = [[NSUserDefaults alloc] initWithSuiteName:@"com.xres.stretch"];
+    for (NSString *k in prefs) {
+        [suite setObject:prefs[k] forKey:k];
+    }
+    [suite synchronize];
+
+    CFNotificationCenterPostNotification(CFNotificationCenterGetDarwinNotifyCenter(), kReloadNotification, NULL, NULL, YES);
+}
+
 - (void)setPreferenceValue:(id)value specifier:(PSSpecifier *)specifier {
     NSString *key = [specifier propertyForKey:@"key"];
     if (!key) return;
@@ -33,11 +62,7 @@
         [prefs removeObjectForKey:key];
     }
 
-    [prefs writeToFile:kPrefsFile atomically:YES];
-    // Ensure sandboxed apps can read the plist on iOS 16
-    [[NSFileManager defaultManager] setAttributes:@{NSFilePosixPermissions: @(0644)} ofItemAtPath:kPrefsFile error:nil];
-
-    CFNotificationCenterPostNotification(CFNotificationCenterGetDarwinNotifyCenter(), kReloadNotification, NULL, NULL, YES);
+    [self syncPreferencesDict:prefs];
     [self refreshLivePreviewCell];
 }
 
@@ -59,10 +84,7 @@
     prefs[@"customWidth"] = @"1125";
     prefs[@"customHeight"] = @"2436";
 
-    [prefs writeToFile:kPrefsFile atomically:YES];
-    [[NSFileManager defaultManager] setAttributes:@{NSFilePosixPermissions: @(0644)} ofItemAtPath:kPrefsFile error:nil];
-
-    CFNotificationCenterPostNotification(CFNotificationCenterGetDarwinNotifyCenter(), kReloadNotification, NULL, NULL, YES);
+    [self syncPreferencesDict:prefs];
     [self reloadSpecifiers];
     [self refreshLivePreviewCell];
 }
